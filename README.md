@@ -11,6 +11,15 @@ Try it right now! 🚀
 🔽 
 <p align="left"> <a href="https://human-benchmark-yuki-sf.vercel.app" target="_blank"> <img src="https://img.shields.io/badge/🚀 Try%20Now-Human%20Benchmark-blueviolet?style=for-the-badge" alt="Live Demo Button"/> </a> </p>  
 
+---
+
+![demo1.png](https://i.postimg.cc/x1r3xh6R/demo1.png)
+
+---
+
+![demo2.png](https://i.postimg.cc/Jh0v3tKg/demo2.png)
+
+---
 
 ## 🎯 What’s Inside?
 
