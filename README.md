@@ -8,7 +8,8 @@ Challenge yourself with fun, scientifically-backed cognitive tests designed to m
 ## 🌈 Live Demo
 
 Try it right now! 🚀  
-👉 <p align="left"> <a href="https://human-benchmark-yuki-sf.vercel.app" target="_blank"> <img src="https://img.shields.io/badge/🚀 Try%20Now-Human%20Benchmark-blueviolet?style=for-the-badge" alt="Live Demo Button"/> </a> </p>  
+🔽 
+<p align="left"> <a href="https://human-benchmark-yuki-sf.vercel.app" target="_blank"> <img src="https://img.shields.io/badge/🚀 Try%20Now-Human%20Benchmark-blueviolet?style=for-the-badge" alt="Live Demo Button"/> </a> </p>  
 
 
 ## 🎯 What’s Inside?
