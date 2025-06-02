@@ -1,5 +1,11 @@
 # 🧠✨ Human Benchmark
 
+[![Vite](https://img.shields.io/badge/Vite-3.0.0-brightgreen)
+![React](https://img.shields.io/badge/React-18.2.0-blue)
+![Supabase](https://img.shields.io/badge/Supabase-API-yellowgreen)
+![License](https://img.shields.io/badge/License-MIT-blue)](https://your-portfolio-url.com)
+
+
 Welcome to **Human Benchmark** — your brain’s new favorite playground! 🎉
 
 Challenge yourself with fun, scientifically-backed cognitive tests designed to make your mind sharper, faster, and more awesome every day. Track your progress, crush your best scores, and become a mental ninja! 🥷🧠
