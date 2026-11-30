@@ -1,277 +1,158 @@
-import { useState, useEffect } from 'react';
-import { Brain, Target, Eye, Hash, Type, Zap, Keyboard, MemoryStick, Trophy } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Progress } from '@/components/ui/progress';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { Activity, ArrowRight, BarChart3, Brain, Check, Clock3, Eye, Hash, Keyboard, MemoryStick, Moon, Search, Sun, Target, Trophy, Type, Zap } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Progress } from '@/components/ui/progress';
 import { getScores } from '@/lib/scoreStorage';
 import BenchmarkChart from '@/components/BenchmarkChart';
+import { applyTheme } from '@/lib/theme';
 
 const tests = [
-  {
-    id: 'reaction-time',
-    title: 'Reaction Time',
-    description: 'Test your reflexes and response speed',
-    icon: Zap,
-    color: 'from-blue-500 to-cyan-500',
-    scoreKey: 'reactionTime'
-  },
-  {
-    id: 'visual-memory',
-    title: 'Visual Memory',
-    description: 'Remember patterns and sequences',
-    icon: Eye,
-    color: 'from-purple-500 to-pink-500',
-    scoreKey: 'visualMemory'
-  },
-  {
-    id: 'sequence-memory',
-    title: 'Sequence Memory',
-    description: 'Recall sequences in correct order',
-    icon: MemoryStick,
-    color: 'from-green-500 to-emerald-500',
-    scoreKey: 'sequenceMemory'
-  },
-  {
-    id: 'aim-trainer',
-    title: 'Aim Trainer',
-    description: 'Click targets as fast as possible',
-    icon: Target,
-    color: 'from-red-500 to-orange-500',
-    scoreKey: 'aimTrainer'
-  },
-  {
-    id: 'number-memory',
-    title: 'Number Memory',
-    description: 'Remember longer number sequences',
-    icon: Hash,
-    color: 'from-indigo-500 to-blue-500',
-    scoreKey: 'numberMemory'
-  },
-  {
-    id: 'verbal-memory',
-    title: 'Verbal Memory',
-    description: 'Recall words and vocabulary',
-    icon: Type,
-    color: 'from-teal-500 to-green-500',
-    scoreKey: 'verbalMemory'
-  },
-  {
-    id: 'typing-speed',
-    title: 'Typing Speed',
-    description: 'Test your typing speed and accuracy',
-    icon: Keyboard,
-    color: 'from-amber-500 to-orange-500',
-    scoreKey: 'typingSpeed'
-  },
-  {
-    id: 'chimp-test',
-    title: 'Chimp Test',
-    description: 'Click numbers in ascending order',
-    icon: Trophy,
-    color: 'from-orange-500 to-red-500',
-    scoreKey: 'chimpTest'
-  }
-];
+  { id: 'reaction-time', title: 'Reaction time', description: 'How fast can you react to a signal?', icon: Zap, color: 'amber', scoreKey: 'reactionTime', category: 'Speed', duration: '1 min', unit: 'ms' },
+  { id: 'visual-memory', title: 'Visual memory', description: 'Remember the pattern as it grows.', icon: Eye, color: 'violet', scoreKey: 'visualMemory', category: 'Memory', duration: '2 min', unit: 'level' },
+  { id: 'sequence-memory', title: 'Sequence memory', description: 'Repeat an increasingly long sequence.', icon: MemoryStick, color: 'emerald', scoreKey: 'sequenceMemory', category: 'Memory', duration: '2 min', unit: 'level' },
+  { id: 'aim-trainer', title: 'Aim trainer', description: 'Hit as many targets as you can.', icon: Target, color: 'rose', scoreKey: 'aimTrainer', category: 'Precision', duration: '30 sec', unit: 'targets/min' },
+  { id: 'number-memory', title: 'Number memory', description: 'See how many digits you can recall.', icon: Hash, color: 'blue', scoreKey: 'numberMemory', category: 'Memory', duration: '2 min', unit: 'digits' },
+  { id: 'verbal-memory', title: 'Verbal memory', description: 'Keep track of every word you see.', icon: Type, color: 'cyan', scoreKey: 'verbalMemory', category: 'Memory', duration: '2 min', unit: 'words' },
+  { id: 'typing-speed', title: 'Typing speed', description: 'Measure your speed and accuracy.', icon: Keyboard, color: 'orange', scoreKey: 'typingSpeed', category: 'Speed', duration: '1 min', unit: 'WPM' },
+  { id: 'chimp-test', title: 'Chimp test', description: 'Remember where the numbers were.', icon: Trophy, color: 'pink', scoreKey: 'chimpTest', category: 'Memory', duration: '2 min', unit: 'level' },
+] as const;
+
+const filters = ['All tests', 'Memory', 'Speed', 'Precision'];
+const colorStyles: Record<string, string> = {
+  amber: 'bg-amber-100 text-amber-700 dark:bg-amber-400/15 dark:text-amber-300', violet: 'bg-violet-100 text-violet-700 dark:bg-violet-400/15 dark:text-violet-300',
+  emerald: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300', rose: 'bg-rose-100 text-rose-700 dark:bg-rose-400/15 dark:text-rose-300',
+  blue: 'bg-blue-100 text-blue-700 dark:bg-blue-400/15 dark:text-blue-300', cyan: 'bg-cyan-100 text-cyan-700 dark:bg-cyan-400/15 dark:text-cyan-300',
+  orange: 'bg-orange-100 text-orange-700 dark:bg-orange-400/15 dark:text-orange-300', pink: 'bg-pink-100 text-pink-700 dark:bg-pink-400/15 dark:text-pink-300',
+};
 
 const Index = () => {
   const navigate = useNavigate();
   const [scores, setScores] = useState<Record<string, number>>({});
   const [isDarkMode, setIsDarkMode] = useState(false);
+  const [filter, setFilter] = useState('All tests');
+  const [query, setQuery] = useState('');
+  const [mobileView, setMobileView] = useState<'challenges' | 'insights'>('challenges');
+  const [selectedChart, setSelectedChart] = useState<string>(tests[0].id);
 
   useEffect(() => {
-    const savedScores = getScores();
-    setScores(savedScores);
-    
-    // Check for dark mode preference
-    const darkMode = localStorage.getItem('darkMode') === 'true';
-    setIsDarkMode(darkMode);
-    if (darkMode) {
-      document.documentElement.classList.add('dark');
-    }
+    setScores(getScores());
+    const dark = localStorage.getItem('darkMode') === 'true';
+    setIsDarkMode(dark);
+    applyTheme(dark);
   }, []);
 
   const toggleDarkMode = () => {
-    const newMode = !isDarkMode;
-    setIsDarkMode(newMode);
-    localStorage.setItem('darkMode', newMode.toString());
-    document.documentElement.classList.toggle('dark');
+    const next = !isDarkMode;
+    setIsDarkMode(next);
+    localStorage.setItem('darkMode', String(next));
+    applyTheme(next);
   };
 
-  const getScoreDisplay = (test: typeof tests[0]) => {
+  const completedCount = tests.filter((test) => scores[test.scoreKey] !== undefined).length;
+  const filteredTests = useMemo(() => tests.filter((test) => {
+    const matchesCategory = filter === 'All tests' || test.category === filter;
+    const matchesSearch = `${test.title} ${test.description}`.toLowerCase().includes(query.trim().toLowerCase());
+    return matchesCategory && matchesSearch;
+  }), [filter, query]);
+
+  const getScoreDisplay = (test: typeof tests[number]) => {
     const score = scores[test.scoreKey];
-    if (!score) return 'No attempts yet';
-    
-    switch (test.scoreKey) {
-      case 'reactionTime':
-        return `${score}ms`;
-      case 'aimTrainer':
-        return `${score} targets/min`;
-      case 'typingSpeed':
-        return `${score} WPM`;
-      default:
-        return `Level ${score}`;
-    }
+    if (score === undefined) return 'Not played yet';
+    if (test.scoreKey === 'reactionTime') return `${score} ms`;
+    if (test.scoreKey === 'aimTrainer') return `${score} / min`;
+    if (test.scoreKey === 'typingSpeed') return `${score} WPM`;
+    return `${score} ${test.unit === 'level' ? 'level' : test.unit}`;
   };
 
-  const getProgressValue = (test: typeof tests[0]) => {
+  const getProgress = (test: typeof tests[number]) => {
     const score = scores[test.scoreKey];
-    if (!score) return 0;
-    
-    switch (test.scoreKey) {
-      case 'reactionTime':
-        return Math.max(0, 100 - (score - 150) / 3);
-      case 'aimTrainer':
-        return Math.min(100, (score / 60) * 100);
-      case 'typingSpeed':
-        return Math.min(100, (score / 100) * 100);
-      default:
-        return Math.min(100, (score / 10) * 100);
-    }
+    if (score === undefined) return 0;
+    const value = test.scoreKey === 'reactionTime' ? 100 - (score - 150) / 3
+      : test.scoreKey === 'aimTrainer' ? score / 60 * 100
+      : test.scoreKey === 'typingSpeed' ? score : score / 10 * 100;
+    return Math.max(0, Math.min(100, value));
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/30 to-indigo-50/50 dark:from-slate-900 dark:via-slate-800 dark:to-slate-900 transition-colors duration-300">
-      <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-8">
-        {/* Header */}
-        <div className="text-center mb-8 sm:mb-12">
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-3 mb-4 sm:mb-6">
-            <div className="p-3 sm:p-4 bg-gradient-to-br from-blue-500 to-purple-600 rounded-2xl shadow-xl shadow-blue-500/25">
-              <Brain className="h-6 w-6 sm:h-8 sm:w-8 text-white" />
+    <div className="app-shell min-h-screen text-slate-900 dark:text-slate-100">
+      <header className="sticky top-0 z-20 border-b border-slate-200/70 bg-white/80 backdrop-blur-xl dark:border-white/10 dark:bg-slate-950/75">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
+          <a href="/" className="flex items-center gap-2.5" aria-label="Human Benchmark home">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-950 text-white shadow-lg shadow-indigo-950/20 dark:bg-white dark:text-slate-950"><Brain className="h-5 w-5" /></span>
+            <span className="font-semibold tracking-tight">human<span className="text-indigo-500">benchmark</span></span>
+          </a>
+          <div className="flex items-center gap-2">
+            <a href="#tests" className="hidden rounded-full px-4 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-950 sm:block dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white">Explore tests</a>
+            <a href="#progress" className="hidden rounded-full px-4 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-950 sm:block dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white">Your progress</a>
+            <Button variant="ghost" size="icon" className="rounded-full" onClick={toggleDarkMode} aria-label={`Switch to ${isDarkMode ? 'light' : 'dark'} mode`}>
+              {isDarkMode ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            </Button>
+          </div>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-7xl px-4 pb-16 pt-3 sm:px-6 sm:pt-12 lg:px-8">
+        <div className="mobile-view-switcher md:hidden" role="tablist" aria-label="Dashboard pages">
+          <button role="tab" aria-selected={mobileView === 'challenges'} onClick={() => setMobileView('challenges')} className={mobileView === 'challenges' ? 'mobile-view-tab active' : 'mobile-view-tab'}><Brain className="h-4 w-4" />Challenges</button>
+          <button role="tab" aria-selected={mobileView === 'insights'} onClick={() => setMobileView('insights')} className={mobileView === 'insights' ? 'mobile-view-tab active' : 'mobile-view-tab'}><BarChart3 className="h-4 w-4" />Insights</button>
+        </div>
+        <section className={`${mobileView === 'insights' ? 'hidden md:block' : ''} hero-panel relative isolate overflow-hidden rounded-[2rem] px-6 py-10 sm:mt-0 sm:px-10 sm:py-14 lg:px-16 lg:py-16 ${isDarkMode ? 'hero-panel-dark' : 'hero-panel-light'}`}>
+          <div className="hero-orb hero-orb-one" /><div className="hero-orb hero-orb-two" />
+          <div className="relative z-10 grid items-center gap-10 lg:grid-cols-[1fr_auto]">
+            <div className="max-w-2xl animate-enter">
+              <h1 className="max-w-xl text-4xl font-semibold leading-[1.08] tracking-tight sm:text-5xl lg:text-6xl">Get to know your <span className="hero-accent">brilliant mind.</span></h1>
+              <p className="mt-5 max-w-lg text-base leading-7 sm:text-lg">Explore quick tests for memory, focus, and reflexes. Find a challenge and see where you shine.</p>
+              <Button onClick={() => document.getElementById('tests')?.scrollIntoView({ behavior: 'smooth' })} className="mt-7 h-12 rounded-full bg-white px-6 text-sm font-semibold text-slate-950 shadow-xl shadow-black/20 transition hover:-translate-y-0.5 hover:bg-indigo-50">
+                Explore the tests <ArrowRight className="ml-2 h-4 w-4" />
+              </Button>
             </div>
-            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold bg-gradient-to-r from-gray-900 via-blue-800 to-purple-800 dark:from-white dark:via-blue-200 dark:to-purple-200 bg-clip-text text-transparent">
-              Human Benchmark
-            </h1>
-          </div>
-          <p className="text-lg sm:text-xl text-gray-600 dark:text-gray-300 max-w-3xl mx-auto leading-relaxed px-4">
-            Challenge your mind with scientifically designed cognitive tests. Track your progress and improve your mental performance.
-          </p>
-          
-          {/* Dark mode toggle */}
-          <Button
-            variant="outline"
-            onClick={toggleDarkMode}
-            className="mt-4 sm:mt-6 px-4 sm:px-6 py-2 sm:py-3 rounded-full border-2 border-gray-200 dark:border-gray-700 hover:border-blue-400 dark:hover:border-blue-500 transition-all duration-300"
-          >
-            {isDarkMode ? '☀️ Light Mode' : '🌙 Dark Mode'}
-          </Button>
-        </div>
-
-        {/* Test Grid - Responsive layout */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-6 max-w-7xl mx-auto mb-12 sm:mb-16">
-          {tests.map((test) => {
-            const IconComponent = test.icon;
-            return (
-              <Card 
-                key={test.id} 
-                className="group hover:shadow-2xl transition-all duration-500 hover:-translate-y-1 sm:hover:-translate-y-2 cursor-pointer border-0 bg-white/80 dark:bg-slate-800/80 backdrop-blur-lg hover:bg-white/90 dark:hover:bg-slate-800/90"
-                onClick={() => navigate(`/test/${test.id}`)}
-              >
-                <CardHeader className="pb-3 sm:pb-4 p-4 sm:p-6">
-                  <div className="flex items-center gap-2 sm:gap-3 mb-2 sm:mb-3">
-                    <div className={`p-2 sm:p-3 rounded-2xl bg-gradient-to-br ${test.color} shadow-lg group-hover:scale-110 transition-transform duration-300`}>
-                      <IconComponent className="h-4 w-4 sm:h-6 sm:w-6 text-white" />
-                    </div>
-                    <CardTitle className="text-lg sm:text-xl font-bold text-gray-800 dark:text-gray-100 leading-tight">
-                      {test.title}
-                    </CardTitle>
-                  </div>
-                  <CardDescription className="text-gray-600 dark:text-gray-300 text-sm leading-relaxed">
-                    {test.description}
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="p-4 sm:p-6 pt-0">
-                  <div className="space-y-3 sm:space-y-4">
-                    <div className="flex justify-between items-center">
-                      <span className="text-xs sm:text-sm font-medium text-gray-700 dark:text-gray-300">Best Score</span>
-                      <span className="text-xs sm:text-sm font-bold text-gray-900 dark:text-gray-100 truncate ml-2">
-                        {getScoreDisplay(test)}
-                      </span>
-                    </div>
-                    <Progress 
-                      value={getProgressValue(test)} 
-                      className="h-2 bg-gray-200 dark:bg-gray-700"
-                    />
-                    <Button 
-                      className={`w-full bg-gradient-to-r ${test.color} hover:opacity-90 transition-all duration-300 text-white font-medium shadow-lg hover:shadow-xl text-sm sm:text-base py-2 sm:py-3`}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        navigate(`/test/${test.id}`);
-                      }}
-                    >
-                      Start Test
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
-            );
-          })}
-        </div>
-
-        {/* Benchmark Charts */}
-        <div className="max-w-7xl mx-auto mb-12 sm:mb-16">
-          <h2 className="text-2xl sm:text-3xl font-bold bg-gradient-to-r from-gray-800 to-gray-600 dark:from-gray-200 dark:to-gray-400 bg-clip-text text-transparent mb-6 sm:mb-8 text-center px-4">Performance Analytics</h2>
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 sm:gap-8">
-            {tests.map((test) => (
-              <div key={test.id} className="w-full">
-                <BenchmarkChart
-                  testType={test.scoreKey as any}
-                  userScore={scores[test.scoreKey]}
-                  title={test.title}
-                />
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Statistics Section */}
-        <div className="mt-12 sm:mt-16 mb-8 sm:mb-12 text-center">
-          <h2 className="text-2xl sm:text-3xl font-bold bg-gradient-to-r from-gray-800 to-gray-600 dark:from-gray-200 dark:to-gray-400 bg-clip-text text-transparent mb-6 sm:mb-8 px-4">Your Progress</h2>
-          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3 sm:gap-4 max-w-6xl mx-auto">
-            {tests.map((test) => (
-              <div key={test.id} className="bg-white/60 dark:bg-slate-800/60 backdrop-blur-lg rounded-2xl p-4 sm:p-6 border border-gray-200/50 dark:border-gray-700/50 hover:bg-white/80 dark:hover:bg-slate-800/80 transition-all duration-300">
-                <div className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-gray-100 mb-1">
-                  {scores[test.scoreKey] || 0}
-                </div>
-                <div className="text-xs sm:text-xs text-gray-600 dark:text-gray-400 font-medium leading-tight">
-                  {test.title}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-      
-      {/* Footer */}
-      <footer className="bg-gradient-to-r from-gray-50 to-blue-50/50 dark:from-gray-900 dark:to-slate-800 border-t border-gray-200/50 dark:border-gray-700/50 py-4 sm:py-6">
-        <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col md:flex-row items-center justify-between gap-4">
-            <div className="text-center md:text-left">
-              <p className="text-gray-600 dark:text-gray-400 text-sm mb-1">
-                Crafted with ❤️ by
-              </p>
-              <div className="flex items-center gap-2 justify-center md:justify-start">
-                <div className="animate-bounce-gentle">
-                  <span className="text-2xl">🌸</span>
-                </div>
-                <div className="animate-wiggle">
-                  <p className="text-lg sm:text-xl font-bold bg-gradient-to-r from-pink-500 via-purple-500 to-indigo-500 dark:from-pink-400 dark:via-purple-400 dark:to-indigo-400 bg-clip-text text-transparent animate-pulse-glow">
-                    Yuki-SF
-                  </p>
-                </div>
-                <div className="animate-bounce-gentle">
-                  <span className="text-2xl">✨</span>
-                </div>
-              </div>
-            </div>
-            <div className="text-center md:text-right">
-              <p className="text-xs text-gray-500 dark:text-gray-500">
-                © 2025 Human Benchmark
-              </p>
+            <div className="relative z-10 grid grid-cols-2 gap-3 sm:min-w-[300px]">
+              <div className="hero-stat"><Activity className="mb-4 h-5 w-5 text-violet-500 dark:text-violet-300" /><div className="hero-stat-number">08</div><div className="hero-stat-label">quick challenges</div></div>
+              <div className="hero-stat hero-stat-offset"><Check className="mb-4 h-5 w-5 text-emerald-600 dark:text-emerald-300" /><div className="hero-stat-number">{String(completedCount).padStart(2, '0')}</div><div className="hero-stat-label">tests completed</div></div>
             </div>
           </div>
-        </div>
-      </footer>
+          <div className="hero-grid" />
+        </section>
+
+        <section id="tests" className={`${mobileView === 'insights' ? 'hidden md:block' : ''} scroll-mt-24 pt-10 sm:pt-16`}>
+          <div className="mb-7 flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
+            <div><h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">Choose a test</h2><p className="mt-2 text-sm text-slate-500 dark:text-slate-400">Short challenges for your memory, speed, and focus.</p></div>
+            <div className="relative w-full sm:max-w-xs"><Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><Input aria-label="Search tests" placeholder="Search tests..." value={query} onChange={(event) => setQuery(event.target.value)} className="h-11 rounded-full border-slate-200 bg-white pl-10 shadow-sm dark:border-white/10 dark:bg-white/5" /></div>
+          </div>
+          <div className="mb-6 flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Filter tests">
+            {filters.map((item) => <button key={item} onClick={() => setFilter(item)} aria-pressed={filter === item} className={`shrink-0 rounded-full px-4 py-2 text-sm font-medium transition-all duration-200 ${filter === item ? 'bg-slate-950 text-white shadow-md dark:bg-white dark:text-slate-950' : 'bg-white text-slate-600 hover:bg-slate-100 dark:bg-white/5 dark:text-slate-300 dark:hover:bg-white/10'}`}>{item}</button>)}
+          </div>
+          {filteredTests.length ? <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            {filteredTests.map((test, index) => {
+              const Icon = test.icon;
+              return <button key={test.id} onClick={() => navigate(`/test/${test.id}`)} className="test-card group animate-enter text-left" style={{ animationDelay: `${index * 55}ms` }}>
+                <div className="mb-6 flex items-start justify-between"><span className={`flex h-12 w-12 items-center justify-center rounded-2xl transition duration-300 group-hover:scale-110 group-hover:rotate-[-4deg] ${colorStyles[test.color]}`}><Icon className="h-5 w-5" /></span><span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-medium text-slate-500 dark:bg-white/5 dark:text-slate-400"><Clock3 className="h-3 w-3" />{test.duration}</span></div>
+                <h3 className="text-base font-semibold tracking-tight">{test.title}</h3><p className="mt-1.5 min-h-10 text-sm leading-5 text-slate-500 dark:text-slate-400">{test.description}</p>
+                <div className="mt-5 border-t border-slate-100 pt-4 dark:border-white/10"><div className="mb-2 flex justify-between gap-2 text-xs"><span className="text-slate-500 dark:text-slate-400">Personal best</span><span className="truncate font-semibold text-slate-800 dark:text-slate-200">{getScoreDisplay(test)}</span></div><Progress value={getProgress(test)} className="h-1.5 bg-slate-100 dark:bg-white/10" /></div>
+                <div className="mt-4 flex items-center justify-between text-xs font-semibold text-indigo-600 dark:text-indigo-300"><span>Play challenge</span><ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" /></div>
+              </button>;
+            })}
+          </div> : <div className="rounded-3xl border border-dashed border-slate-300 py-14 text-center dark:border-white/15"><Search className="mx-auto h-6 w-6 text-slate-400" /><p className="mt-3 font-medium">No tests found</p><p className="mt-1 text-sm text-slate-500">Try another search or category.</p></div>}
+        </section>
+
+        <section id="progress" className={`${mobileView === 'insights' ? 'hidden md:block' : ''} scroll-mt-24 pt-12 sm:pt-20`}>
+          <div className="mb-7 flex items-end justify-between"><div><h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">Your progress</h2></div><span className="hidden text-sm text-slate-500 dark:text-slate-400 sm:block">Saved on this device</span></div>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {tests.map((test) => <div key={test.id} className="progress-tile"><div className="flex items-center justify-between"><span className="text-sm font-medium text-slate-500 dark:text-slate-400">{test.title}</span><span className={`h-2 w-2 rounded-full ${scores[test.scoreKey] === undefined ? 'bg-slate-300 dark:bg-slate-600' : 'bg-emerald-400'}`} /></div><div className="mt-3 text-2xl font-semibold tracking-tight">{scores[test.scoreKey] === undefined ? '—' : getScoreDisplay(test)}</div><div className="mt-1 text-xs text-slate-400">{scores[test.scoreKey] === undefined ? 'Complete a test to set a best' : 'Personal best'}</div></div>)}
+          </div>
+        </section>
+
+        <section className={`${mobileView === 'challenges' ? 'hidden md:block' : ''} pt-8 sm:pt-20`}>
+          <div className="mb-6"><h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">Performance insights</h2><p className="mt-2 text-sm text-slate-500 dark:text-slate-400">Compare your results with the modeled benchmark.</p></div>
+          <div className="mb-4 grid grid-cols-2 gap-2 md:hidden">
+            {tests.map((test) => <button key={test.id} onClick={() => setSelectedChart(test.id)} aria-pressed={selectedChart === test.id} className={`rounded-xl border px-3 py-2.5 text-left text-sm font-medium transition ${selectedChart === test.id ? 'border-indigo-300 bg-indigo-50 text-indigo-800 dark:border-indigo-400/40 dark:bg-indigo-400/10 dark:text-indigo-200' : 'border-slate-200 bg-white text-slate-600 dark:border-white/10 dark:bg-white/[.03] dark:text-slate-300'}`}>{test.title}</button>)}
+          </div>
+          <div className="grid gap-5 xl:grid-cols-2">{tests.map((test) => <div key={test.scoreKey} className={selectedChart === test.id ? 'block' : 'hidden md:block'}><BenchmarkChart testType={test.scoreKey} userScore={scores[test.scoreKey]} title={test.title} /></div>)}</div>
+        </section>
+      </main>
+      <footer className="border-t border-slate-200/70 py-6 text-center text-xs text-slate-500 dark:border-white/10 dark:text-slate-400">© 2026 Human Benchmark</footer>
     </div>
   );
 };

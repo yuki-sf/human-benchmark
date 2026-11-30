@@ -3,7 +3,9 @@ import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { saveScore, saveTestAttempt } from '@/lib/scoreStorage';
-import { Type } from 'lucide-react';
+import { Type, Heart } from 'lucide-react';
+import TestIntro from './TestIntro';
+import { useGameAudio } from '@/hooks/useGameAudio';
 
 type GameState = 'instructions' | 'playing' | 'results';
 
@@ -14,6 +16,7 @@ const VerbalMemoryTest = () => {
   const [score, setScore] = useState<number>(0);
   const [lives, setLives] = useState<number>(3);
   const [wordCount, setWordCount] = useState<number>(0);
+  const playSound = useGameAudio();
 
   // Common English words for the test
   const wordBank = [
@@ -46,6 +49,7 @@ const VerbalMemoryTest = () => {
   };
 
   const startGame = () => {
+    playSound('tap');
     setGameState('playing');
     setScore(0);
     setLives(3);
@@ -61,12 +65,15 @@ const VerbalMemoryTest = () => {
   };
 
   const handleAnswer = (hasSeenBefore: boolean) => {
+    playSound('tap');
     const actuallySeenBefore = seenWords.has(currentWord);
     const correct = hasSeenBefore === actuallySeenBefore;
 
     if (correct) {
+      playSound('success');
       setScore(score + 1);
     } else {
+      playSound('error');
       const newLives = lives - 1;
       setLives(newLives);
       
@@ -100,41 +107,14 @@ const VerbalMemoryTest = () => {
   };
 
   if (gameState === 'instructions') {
-    return (
-      <Card className="w-full max-w-2xl mx-auto">
-        <CardHeader className="text-center">
-          <CardTitle className="flex items-center justify-center gap-2 text-xl sm:text-2xl">
-            <Type className="h-5 w-5 sm:h-6 sm:w-6" />
-            Verbal Memory Test
-          </CardTitle>
-          <CardDescription className="text-sm sm:text-base">
-            Remember which words you've seen before
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4 sm:space-y-6 p-4 sm:p-6">
-          <div className="space-y-4">
-            <h3 className="text-lg font-semibold">Instructions:</h3>
-            <ul className="space-y-2 text-sm text-gray-600 dark:text-gray-300">
-              <li>• Words will appear one at a time</li>
-              <li>• Click "SEEN" if you've seen the word before in this test</li>
-              <li>• Click "NEW" if it's the first time seeing this word</li>
-              <li>• You have 3 lives - wrong answers cost a life</li>
-              <li>• See how many words you can correctly identify</li>
-            </ul>
-          </div>
-          <Button onClick={startGame} className="w-full" size="lg">
-            Start Test
-          </Button>
-        </CardContent>
-      </Card>
-    );
+    return <TestIntro title="Verbal memory" description="Decide whether each word appeared earlier in this run." icon={<Type className="h-6 w-6" />} onStart={startGame} instructions={["A single word appears each round.","Choose Seen if it appeared before.","Choose New the first time you see it.","You have three lives."]} />;
   }
 
   if (gameState === 'results') {
     const accuracy = wordCount > 0 ? Math.round((score / wordCount) * 100) : 0;
     
     return (
-      <Card className="w-full max-w-2xl mx-auto">
+      <Card className="result-card w-full max-w-2xl mx-auto">
         <CardHeader className="text-center">
           <CardTitle className="text-xl sm:text-2xl">Test Complete!</CardTitle>
           <CardDescription className="text-sm sm:text-base">
@@ -184,7 +164,7 @@ const VerbalMemoryTest = () => {
           </div>
           <div className="text-center sm:text-right w-full sm:w-auto">
             <div className="text-sm text-gray-600 dark:text-gray-400">Lives</div>
-            <div className="text-xl font-bold">{'❤️'.repeat(lives)}</div>
+            <div className="flex justify-end gap-1" aria-label={`${lives} lives remaining`}>{Array.from({ length: 3 }, (_, index) => <Heart key={index} className={`h-5 w-5 ${index < lives ? 'fill-rose-500 text-rose-500' : 'text-slate-300 dark:text-slate-600'}`} />)}</div>
           </div>
         </div>
       </CardHeader>

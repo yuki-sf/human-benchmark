@@ -4,6 +4,8 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { saveScore, saveTestAttempt } from '@/lib/scoreStorage';
 import { Clock } from 'lucide-react';
+import TestIntro from './TestIntro';
+import { useGameAudio } from '@/hooks/useGameAudio';
 
 type GameState = 'instructions' | 'waiting' | 'ready' | 'clicked' | 'too-early' | 'results';
 
@@ -13,20 +15,24 @@ const ReactionTimeTest = () => {
   const [reactionTime, setReactionTime] = useState<number>(0);
   const [attempts, setAttempts] = useState<number[]>([]);
   const [currentAttempt, setCurrentAttempt] = useState<number>(0);
+  const playSound = useGameAudio();
   const timeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   const startTest = useCallback(() => {
+    playSound('tap');
     setGameState('waiting');
     const delay = Math.random() * 4000 + 1000; // Random delay between 1-5 seconds
     
     timeoutRef.current = setTimeout(() => {
       setGameState('ready');
       setStartTime(performance.now());
+      playSound('signal');
     }, delay);
-  }, []);
+  }, [playSound]);
 
   const handleClick = useCallback(() => {
     if (gameState === 'waiting') {
+      playSound('error');
       if (timeoutRef.current) {
         clearTimeout(timeoutRef.current);
       }
@@ -35,6 +41,7 @@ const ReactionTimeTest = () => {
     }
     
     if (gameState === 'ready') {
+      playSound('success');
       const endTime = performance.now();
       const reaction = Math.round(endTime - startTime);
       setReactionTime(reaction);
@@ -55,7 +62,7 @@ const ReactionTimeTest = () => {
         setGameState('clicked');
       }
     }
-  }, [gameState, startTime, attempts, currentAttempt]);
+  }, [gameState, startTime, attempts, currentAttempt, playSound]);
 
   const continueTest = () => {
     startTest();
@@ -118,31 +125,7 @@ const ReactionTimeTest = () => {
 
   if (gameState === 'instructions') {
     return (
-      <Card className="w-full max-w-2xl mx-auto">
-        <CardHeader className="text-center">
-          <CardTitle className="flex items-center justify-center gap-2 text-xl sm:text-2xl">
-            <Clock className="h-5 w-5 sm:h-6 sm:w-6" />
-            Reaction Time Test
-          </CardTitle>
-          <CardDescription className="text-sm sm:text-base">
-            Test your reflexes and response speed
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4 sm:space-y-6 p-4 sm:p-6">
-          <div className="space-y-4">
-            <h3 className="text-lg font-semibold">Instructions:</h3>
-            <ul className="space-y-2 text-sm text-gray-600 dark:text-gray-300">
-              <li>• When the screen turns red, wait</li>
-              <li>• When it turns green, click as fast as possible</li>
-              <li>• Don't click early or you'll have to restart</li>
-              <li>• Complete 5 attempts for your average score</li>
-            </ul>
-          </div>
-          <Button onClick={startTest} className="w-full" size="lg">
-            Start Test
-          </Button>
-        </CardContent>
-      </Card>
+      <TestIntro title="Reaction time" description="Wait for the signal, then tap as quickly as you can." icon={<Clock className="h-6 w-6" />} onStart={startTest} instructions={['Wait while the panel is red.', 'Tap as soon as it turns green.', 'An early tap restarts the round.', 'Complete five rounds for your average.']} />
     );
   }
 
@@ -151,7 +134,7 @@ const ReactionTimeTest = () => {
     const best = Math.min(...attempts);
     
     return (
-      <Card className="w-full max-w-2xl mx-auto">
+      <Card className="result-card w-full max-w-2xl mx-auto">
         <CardHeader className="text-center">
           <CardTitle className="text-xl sm:text-2xl">Test Complete!</CardTitle>
           <CardDescription className="text-sm sm:text-base">
