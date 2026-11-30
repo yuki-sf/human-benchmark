@@ -5,7 +5,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { Progress } from '@/components/ui/progress';
 import { saveScore, saveTestAttempt } from '@/lib/scoreStorage';
-import { Hash } from 'lucide-react';
+import { Hash, Heart, CheckCircle2, XCircle } from 'lucide-react';
+import TestIntro from './TestIntro';
+import { useGameAudio } from '@/hooks/useGameAudio';
 
 type GameState = 'instructions' | 'showing' | 'input' | 'correct' | 'wrong' | 'results';
 
@@ -18,6 +20,7 @@ const NumberMemoryTest = () => {
   const [lives, setLives] = useState<number>(3);
   const [timeLeft, setTimeLeft] = useState<number>(0);
   const [progressValue, setProgressValue] = useState<number>(100);
+  const playSound = useGameAudio();
 
   const generateNumber = (digits: number) => {
     let number = '';
@@ -33,6 +36,7 @@ const NumberMemoryTest = () => {
   };
 
   const startLevel = () => {
+    playSound('reveal');
     const digits = level + 2; // Start with 3 digits, increase by 1 each level
     const number = generateNumber(digits);
     setCurrentNumber(number);
@@ -48,6 +52,7 @@ const NumberMemoryTest = () => {
 
   const checkAnswer = () => {
     if (userInput === currentNumber) {
+      playSound('success');
       setGameState('correct');
       setTimeout(() => {
         setLevel(level + 1);
@@ -56,6 +61,7 @@ const NumberMemoryTest = () => {
         startLevel();
       }, 1500);
     } else {
+      playSound('error');
       const newLives = lives - 1;
       setLives(newLives);
       
@@ -114,32 +120,7 @@ const NumberMemoryTest = () => {
 
   if (gameState === 'instructions') {
     return (
-      <Card className="w-full max-w-2xl mx-auto">
-        <CardHeader className="text-center">
-          <CardTitle className="flex items-center justify-center gap-2 text-xl sm:text-2xl">
-            <Hash className="h-5 w-5 sm:h-6 sm:w-6" />
-            Number Memory Test
-          </CardTitle>
-          <CardDescription className="text-sm sm:text-base">
-            Remember longer number sequences
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4 sm:space-y-6 p-4 sm:p-6">
-          <div className="space-y-4">
-            <h3 className="text-lg font-semibold">Instructions:</h3>
-            <ul className="space-y-2 text-sm text-gray-600 dark:text-gray-300">
-              <li>• A number will be displayed for a few seconds</li>
-              <li>• Type the number exactly as shown</li>
-              <li>• Numbers get longer each level</li>
-              <li>• You have 3 lives - mistakes cost a life</li>
-              <li>• See how long a number you can remember</li>
-            </ul>
-          </div>
-          <Button onClick={startLevel} className="w-full" size="lg">
-            Start Test
-          </Button>
-        </CardContent>
-      </Card>
+      <TestIntro title="Number memory" description="Memorize each number before it disappears." icon={<Hash className="h-6 w-6" />} onStart={startLevel} instructions={['Study the number while it is on screen.', 'Enter it exactly as you remember it.', 'Each level adds another digit.', 'You have three lives.']} />
     );
   }
 
@@ -147,7 +128,7 @@ const NumberMemoryTest = () => {
     const finalDigits = level + 1; // Convert level to digit count
     
     return (
-      <Card className="w-full max-w-2xl mx-auto">
+      <Card className="result-card w-full max-w-2xl mx-auto">
         <CardHeader className="text-center">
           <CardTitle className="text-xl sm:text-2xl">Test Complete!</CardTitle>
           <CardDescription className="text-sm sm:text-base">
@@ -191,7 +172,7 @@ const NumberMemoryTest = () => {
           </div>
           <div className="text-center sm:text-right w-full sm:w-auto">
             <div className="text-sm text-gray-600 dark:text-gray-400">Lives</div>
-            <div className="text-xl font-bold">{'❤️'.repeat(lives)}</div>
+            <div className="flex justify-center gap-1" aria-label={`${lives} lives remaining`}>{Array.from({ length: 3 }, (_, index) => <Heart key={index} className={`h-5 w-5 ${index < lives ? 'fill-rose-500 text-rose-500' : 'text-slate-300 dark:text-slate-600'}`} />)}</div>
           </div>
         </div>
       </CardHeader>
@@ -245,7 +226,7 @@ const NumberMemoryTest = () => {
         {(gameState === 'correct' || gameState === 'wrong') && (
           <div className="text-center py-6 sm:py-8">
             <div className={`text-3xl sm:text-4xl font-bold mb-2 ${gameState === 'correct' ? 'text-green-600' : 'text-red-600'}`}>
-              {gameState === 'correct' ? '✓ Correct!' : '✗ Wrong!'}
+              {gameState === 'correct' ? <span className="inline-flex items-center gap-2"><CheckCircle2 /> Correct</span> : <span className="inline-flex items-center gap-2"><XCircle /> Wrong</span>}
             </div>
             {gameState === 'wrong' && (
               <div className="text-base sm:text-lg text-gray-600 dark:text-gray-400">

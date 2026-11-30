@@ -4,6 +4,8 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { saveScore, saveTestAttempt } from '@/lib/scoreStorage';
 import { Target } from 'lucide-react';
+import TestIntro from './TestIntro';
+import { useGameAudio } from '@/hooks/useGameAudio';
 
 type GameState = 'instructions' | 'countdown' | 'playing' | 'results';
 
@@ -21,6 +23,7 @@ const AimTrainerTest = () => {
   const [timeLeft, setTimeLeft] = useState<number>(30);
   const [countdown, setCountdown] = useState<number>(3);
   const [gameArea, setGameArea] = useState({ width: 600, height: 400 });
+  const playSound = useGameAudio();
 
   const generateTarget = useCallback(() => {
     const minSize = 30;
@@ -36,11 +39,13 @@ const AimTrainerTest = () => {
   }, [gameArea]);
 
   const startCountdown = () => {
+    playSound('tap');
     setGameState('countdown');
     setCountdown(3);
   };
 
   const startGame = () => {
+    playSound('signal');
     setGameState('playing');
     setScore(0);
     setTimeLeft(30);
@@ -48,6 +53,7 @@ const AimTrainerTest = () => {
   };
 
   const handleTargetClick = (targetId: number) => {
+    playSound('tap');
     setTargets(prev => prev.filter(t => t.id !== targetId));
     setScore(prev => prev + 1);
     
@@ -56,6 +62,7 @@ const AimTrainerTest = () => {
   };
 
   const endGame = () => {
+    playSound('success');
     setGameState('results');
     const targetsPerMinute = Math.round((score / 30) * 60);
     saveScore('aimTrainer', targetsPerMinute);
@@ -103,17 +110,17 @@ const AimTrainerTest = () => {
       let maxWidth, maxHeight;
       
       if (screenWidth < 640) { // Mobile
-        maxWidth = Math.min(screenWidth - 40, 350);
-        maxHeight = Math.min(screenHeight - 400, 250);
+        maxWidth = Math.min(screenWidth - 96, 350);
+        maxHeight = Math.min(screenHeight - 300, 250);
       } else if (screenWidth < 1024) { // Tablet
         maxWidth = Math.min(screenWidth - 100, 600);
-        maxHeight = Math.min(screenHeight - 350, 400);
+        maxHeight = Math.min(screenHeight - 300, 400);
       } else { // Desktop
         maxWidth = Math.min(screenWidth - 100, 800);
         maxHeight = Math.min(screenHeight - 300, 500);
       }
       
-      setGameArea({ width: maxWidth, height: maxHeight });
+      setGameArea({ width: Math.max(200, maxWidth), height: Math.max(160, maxHeight) });
     };
 
     updateGameArea();
@@ -122,56 +129,14 @@ const AimTrainerTest = () => {
   }, []);
 
   if (gameState === 'instructions') {
-    return (
-      <Card className="w-full max-w-2xl mx-auto">
-        <CardHeader className="text-center">
-          <CardTitle className="flex items-center justify-center gap-2 text-xl sm:text-2xl">
-            <Target className="h-5 w-5 sm:h-6 sm:w-6" />
-            Aim Trainer
-          </CardTitle>
-          <CardDescription className="text-sm sm:text-base">
-            Click targets as fast as possible
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4 sm:space-y-6 p-4 sm:p-6">
-          <div className="space-y-4">
-            <h3 className="text-lg font-semibold">Instructions:</h3>
-            <ul className="space-y-2 text-sm text-gray-600 dark:text-gray-300">
-              <li>• Click on the circular targets as they appear</li>
-              <li>• New targets spawn immediately after clicking</li>
-              <li>• You have 30 seconds to click as many as possible</li>
-              <li>• Targets vary in size - smaller ones are worth the same</li>
-              <li>• Try to maintain accuracy and speed</li>
-            </ul>
-          </div>
-          <Button onClick={startCountdown} className="w-full" size="lg">
-            Start Test
-          </Button>
-        </CardContent>
-      </Card>
-    );
-  }
-
-  if (gameState === 'countdown') {
-    return (
-      <Card className="w-full max-w-2xl mx-auto">
-        <CardContent className="py-12 sm:py-20 text-center">
-          <div className="text-6xl sm:text-8xl font-bold text-blue-600 mb-4">
-            {countdown}
-          </div>
-          <div className="text-lg sm:text-xl text-gray-600 dark:text-gray-400">
-            Get ready...
-          </div>
-        </CardContent>
-      </Card>
-    );
+    return <TestIntro title="Aim trainer" description="Hit as many targets as you can before time runs out." icon={<Target className="h-6 w-6" />} onStart={startCountdown} instructions={["Tap each target as soon as it appears.","A new target appears after every hit.","You have thirty seconds.","Targets of every size are worth the same."]} />;
   }
 
   if (gameState === 'results') {
     const targetsPerMinute = Math.round((score / 30) * 60);
     
     return (
-      <Card className="w-full max-w-2xl mx-auto">
+      <Card className="result-card w-full max-w-2xl mx-auto">
         <CardHeader className="text-center">
           <CardTitle className="text-xl sm:text-2xl">Test Complete!</CardTitle>
           <CardDescription className="text-sm sm:text-base">
@@ -219,8 +184,8 @@ const AimTrainerTest = () => {
       </CardHeader>
       <CardContent className="p-4 sm:p-6">
         <div 
-          className="relative bg-gray-100 dark:bg-gray-800 rounded-lg border-2 border-gray-300 dark:border-gray-600 mx-auto touch-none"
-          style={{ width: gameArea.width, height: gameArea.height }}
+          className="relative mx-auto touch-none overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 dark:border-slate-700 dark:bg-slate-900"
+          style={{ width: `min(100%, ${gameArea.width}px)`, height: gameArea.height }}
         >
           {targets.map(target => (
             <div

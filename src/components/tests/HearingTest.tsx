@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { saveScore, saveTestAttempt } from '@/lib/scoreStorage';
 import { Volume2, VolumeX } from 'lucide-react';
+import TestIntro from './TestIntro';
 
 type GameState = 'instructions' | 'playing' | 'input' | 'results';
 
@@ -142,43 +143,7 @@ const HearingTest = () => {
   };
 
   if (gameState === 'instructions') {
-    return (
-      <Card className="max-w-2xl mx-auto bg-gradient-to-br from-white to-gray-50 dark:from-gray-900 dark:to-gray-800 border-0 shadow-xl">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-2xl">
-            <Volume2 className="h-6 w-6 text-blue-600" />
-            Hearing Test
-          </CardTitle>
-          <CardDescription className="text-lg">
-            Test your high frequency hearing range
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-6">
-          <div className="space-y-4">
-            <h3 className="text-lg font-semibold">Instructions:</h3>
-            <ul className="space-y-2 text-sm text-gray-600 dark:text-gray-300">
-              <li>• Make sure your volume is at a comfortable level</li>
-              <li>• Use headphones for best results</li>
-              <li>• You'll hear high-pitched tones starting from 8kHz</li>
-              <li>• Click "I can hear it" if you hear the tone</li>
-              <li>• Click "I can't hear it" when you can no longer hear anything</li>
-              <li>• ⚠️ Stop if you experience any discomfort</li>
-            </ul>
-          </div>
-          
-          <div className="p-4 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-lg">
-            <div className="flex items-center gap-2 text-yellow-800 dark:text-yellow-200">
-              <VolumeX className="h-5 w-5" />
-              <span className="font-medium">Important: Start with low volume!</span>
-            </div>
-          </div>
-          
-          <Button onClick={startTest} className="w-full bg-gradient-to-r from-blue-500 to-indigo-600 hover:from-blue-600 hover:to-indigo-700" size="lg">
-            Start Test
-          </Button>
-        </CardContent>
-      </Card>
-    );
+    return <TestIntro title="Hearing test" description="Find the highest tone you can comfortably hear." icon={<Volume2 className="h-6 w-6" />} onStart={startTest} instructions={["Set your volume to a comfortable level.","Headphones can make the test easier.","Select whether each tone is audible.","Stop immediately if anything feels uncomfortable."]} accessory={<div className="mt-5 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-200"><VolumeX className="mt-0.5 h-4 w-4 shrink-0" /><span>Start with a low volume and adjust only as needed.</span></div>} />;
   }
 
   if (gameState === 'results') {

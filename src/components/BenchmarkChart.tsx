@@ -1,8 +1,11 @@
 
 import { useMemo } from 'react';
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine, Area, AreaChart } from 'recharts';
+import { BarChart3 } from 'lucide-react';
+import { XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine, Area, AreaChart } from 'recharts';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { generateBenchmarkData, getUserPercentile, getBenchmarkStats } from '@/lib/benchmarkData';
+
+const benchmarkDataSet = generateBenchmarkData();
 
 interface BenchmarkChartProps {
   testType: 'reactionTime' | 'visualMemory' | 'sequenceMemory' | 'aimTrainer' | 'numberMemory' | 'verbalMemory' | 'typingSpeed' | 'chimpTest';
@@ -12,8 +15,7 @@ interface BenchmarkChartProps {
 
 const BenchmarkChart = ({ testType, userScore, title }: BenchmarkChartProps) => {
   const { benchmarkData, chartData, userPercentile, stats } = useMemo(() => {
-    const allBenchmarkData = generateBenchmarkData();
-    const data = allBenchmarkData[testType] || [];
+    const data = benchmarkDataSet[testType] || [];
     const isLowerBetter = testType === 'reactionTime';
     
     // Create smooth curve data points with extended range for user scores
@@ -123,7 +125,7 @@ const BenchmarkChart = ({ testType, userScore, title }: BenchmarkChartProps) => 
   // Show message if no user score is available
   if (userScore === undefined) {
     return (
-      <Card className="w-full bg-gradient-to-br from-white to-gray-50 dark:from-gray-900 dark:to-gray-800 border-0 shadow-lg">
+      <Card className="chart-card w-full">
         <CardHeader className="pb-4">
           <CardTitle className="text-lg font-semibold bg-gradient-to-r from-gray-900 to-gray-600 dark:from-white dark:to-gray-300 bg-clip-text text-transparent">
             {getChartTitle()}
@@ -132,12 +134,12 @@ const BenchmarkChart = ({ testType, userScore, title }: BenchmarkChartProps) => 
         <CardContent>
           <div className="h-64 w-full flex items-center justify-center">
             <div className="text-center p-8 bg-gray-50 dark:bg-gray-800 rounded-xl border-2 border-dashed border-gray-300 dark:border-gray-600">
-              <div className="text-lg text-gray-600 dark:text-gray-400 mb-2">📊</div>
+              <div className="mb-2 flex justify-center text-indigo-500"><BarChart3 className="h-5 w-5" /></div>
               <div className="text-gray-700 dark:text-gray-300 font-medium">
-                Please complete the test to see your benchmark
+                Complete this test to see your result
               </div>
               <div className="text-sm text-gray-500 dark:text-gray-500 mt-1">
-                Your performance will be compared to other users
+                Your score will appear beside an illustrative benchmark
               </div>
             </div>
           </div>
@@ -147,14 +149,14 @@ const BenchmarkChart = ({ testType, userScore, title }: BenchmarkChartProps) => 
   }
 
   return (
-    <Card className="w-full bg-gradient-to-br from-white to-gray-50 dark:from-gray-900 dark:to-gray-800 border-0 shadow-lg">
+    <Card className="chart-card w-full">
       <CardHeader className="pb-4">
         <CardTitle className="text-lg font-semibold bg-gradient-to-r from-gray-900 to-gray-600 dark:from-white dark:to-gray-300 bg-clip-text text-transparent">
           {getChartTitle()}
         </CardTitle>
         <div className="text-sm text-gray-600 dark:text-gray-400 font-medium">
           Your score: <span className="font-bold" style={{ color: colors.from }}>{formatUserScore(userScore)}</span> 
-          <span className="ml-1">(Better than {userPercentile}% of users)</span>
+          <span className="ml-1">(Estimated percentile: {userPercentile})</span>
         </div>
       </CardHeader>
       <CardContent>

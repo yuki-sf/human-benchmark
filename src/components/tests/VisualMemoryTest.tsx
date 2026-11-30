@@ -3,7 +3,9 @@ import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { saveScore, saveTestAttempt } from '@/lib/scoreStorage';
-import { Eye } from 'lucide-react';
+import { Eye, Heart, CheckCircle2, XCircle } from 'lucide-react';
+import TestIntro from './TestIntro';
+import { useGameAudio } from '@/hooks/useGameAudio';
 
 type GameState = 'instructions' | 'showing' | 'input' | 'correct' | 'wrong' | 'results';
 
@@ -11,34 +13,35 @@ const VisualMemoryTest = () => {
   const [gameState, setGameState] = useState<GameState>('instructions');
   const [level, setLevel] = useState<number>(1);
   const [gridSize, setGridSize] = useState<number>(3);
-  const [sequence, setSequence] = useState<number[]>([]);
+  const [pattern, setPattern] = useState<number[]>([]);
   const [userInput, setUserInput] = useState<number[]>([]);
-  const [showingIndex, setShowingIndex] = useState<number>(0);
   const [lives, setLives] = useState<number>(3);
+  const playSound = useGameAudio();
 
-  const generateSequence = (level: number) => {
+  const generatePattern = (level: number) => {
     const size = Math.min(Math.floor(level / 2) + 3, 6);
     setGridSize(size);
     
-    const sequenceLength = Math.min(level + 2, size * size);
+    const patternLength = Math.min(level + 2, size * size);
     const totalCells = size * size;
     const newSequence: number[] = [];
     
-    while (newSequence.length < sequenceLength) {
+    while (newSequence.length < patternLength) {
       const randomCell = Math.floor(Math.random() * totalCells);
       if (!newSequence.includes(randomCell)) {
         newSequence.push(randomCell);
       }
     }
     
-    setSequence(newSequence);
+    setPattern(newSequence);
     setUserInput([]);
   };
 
   const startLevel = () => {
-    generateSequence(level);
+    generatePattern(level);
+    setUserInput([]);
+    playSound('reveal');
     setGameState('showing');
-    setShowingIndex(0);
   };
 
   const nextLevel = () => {
@@ -46,8 +49,7 @@ const VisualMemoryTest = () => {
     saveScore('visualMemory', level);
     saveTestAttempt('visualMemory', level);
     setGameState('showing');
-    generateSequence(level + 1);
-    setShowingIndex(0);
+    generatePattern(level + 1);
   };
 
   const gameOver = () => {
@@ -57,29 +59,24 @@ const VisualMemoryTest = () => {
   };
 
   useEffect(() => {
-    if (gameState === 'showing' && showingIndex < sequence.length) {
-      const timer = setTimeout(() => {
-        setShowingIndex(showingIndex + 1);
-      }, 600);
-      return () => clearTimeout(timer);
-    } else if (gameState === 'showing' && showingIndex >= sequence.length) {
-      const timer = setTimeout(() => {
-        setGameState('input');
-      }, 500);
+    if (gameState === 'showing') {
+      const timer = setTimeout(() => setGameState('input'), Math.max(950, 1700 - level * 40));
       return () => clearTimeout(timer);
     }
-  }, [gameState, showingIndex, sequence.length]);
+  }, [gameState, level]);
 
   const handleCellClick = (cellIndex: number) => {
     if (gameState !== 'input') return;
+    playSound('tap');
 
     const newUserInput = [...userInput, cellIndex];
     setUserInput(newUserInput);
 
-    // Check if this click matches the expected sequence position
-    const isCorrectPosition = sequence[newUserInput.length - 1] === cellIndex;
+    // Spatial recall accepts the highlighted cells in any order.
+    const isCorrectCell = pattern.includes(cellIndex) && !userInput.includes(cellIndex);
 
-    if (!isCorrectPosition) {
+    if (!isCorrectCell) {
+      playSound('error');
       // Wrong cell clicked
       const newLives = lives - 1;
       setLives(newLives);
@@ -89,11 +86,14 @@ const VisualMemoryTest = () => {
       } else {
         setGameState('wrong');
         setTimeout(() => {
-          startLevel(); // Retry same level
+          setUserInput([]);
+          playSound('reveal');
+          setGameState('showing');
         }, 1500);
       }
-    } else if (newUserInput.length === sequence.length) {
+    } else if (pattern.every((cell) => newUserInput.includes(cell))) {
       // Level completed
+      playSound('success');
       setGameState('correct');
       setTimeout(() => {
         nextLevel();
@@ -106,7 +106,7 @@ const VisualMemoryTest = () => {
     setLives(3);
     setGameState('instructions');
     setUserInput([]);
-    setSequence([]);
+    setPattern([]);
   };
 
   const renderGrid = () => {
@@ -114,9 +114,9 @@ const VisualMemoryTest = () => {
     const totalCells = gridSize * gridSize;
 
     for (let i = 0; i < totalCells; i++) {
-      const isShowingNow = gameState === 'showing' && sequence.slice(0, showingIndex).includes(i);
+      const isShowingNow = gameState === 'showing' && pattern.includes(i);
       const isUserClicked = userInput.includes(i);
-      const shouldBeClicked = sequence.includes(i);
+      const shouldBeClicked = pattern.includes(i);
 
       cells.push(
         <div
@@ -146,7 +146,7 @@ const VisualMemoryTest = () => {
         className="grid gap-3 mx-auto"
         style={{ 
           gridTemplateColumns: `repeat(${gridSize}, minmax(0, 1fr))`,
-          width: `${gridSize * 70}px`
+          width: `min(100%, ${Math.min(gridSize * 70, 420)}px)`
         }}
       >
         {cells}
@@ -156,38 +156,13 @@ const VisualMemoryTest = () => {
 
   if (gameState === 'instructions') {
     return (
-      <Card className="max-w-2xl mx-auto bg-gradient-to-br from-white to-gray-50 dark:from-gray-900 dark:to-gray-800 border-0 shadow-xl">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-2xl">
-            <Eye className="h-6 w-6 text-purple-600" />
-            Visual Memory Test
-          </CardTitle>
-          <CardDescription className="text-lg">
-            Remember patterns and sequences
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-6">
-          <div className="space-y-4">
-            <h3 className="text-lg font-semibold">Instructions:</h3>
-            <ul className="space-y-2 text-sm text-gray-600 dark:text-gray-300">
-              <li>• Watch the sequence of highlighted squares</li>
-              <li>• Click the squares in the same order</li>
-              <li>• The grid and sequence get longer each level</li>
-              <li>• You have 3 lives - don't make mistakes!</li>
-              <li>• See how many levels you can complete</li>
-            </ul>
-          </div>
-          <Button onClick={startLevel} className="w-full bg-gradient-to-r from-purple-500 to-blue-600 hover:from-purple-600 hover:to-blue-700" size="lg">
-            Start Test
-          </Button>
-        </CardContent>
-      </Card>
+      <TestIntro title="Visual memory" description="Study a spatial pattern and find its tiles in any order." icon={<Eye className="h-6 w-6" />} onStart={startLevel} instructions={['All target tiles glow together.', 'Memorize the shape they form.', 'Tap every target in any order.', 'The pattern grows each level.']} />
     );
   }
 
   if (gameState === 'results') {
     return (
-      <Card className="max-w-2xl mx-auto bg-gradient-to-br from-white to-gray-50 dark:from-gray-900 dark:to-gray-800 border-0 shadow-xl">
+      <Card className="result-card max-w-2xl mx-auto bg-gradient-to-br from-white to-gray-50 dark:from-gray-900 dark:to-gray-800 border-0 shadow-xl">
         <CardHeader>
           <CardTitle className="text-2xl">Test Complete!</CardTitle>
           <CardDescription className="text-lg">
@@ -220,15 +195,15 @@ const VisualMemoryTest = () => {
           <div>
             <CardTitle className="text-2xl">Level {level}</CardTitle>
             <CardDescription className="text-lg">
-              {gameState === 'showing' ? 'Watch the sequence...' : 
-               gameState === 'input' ? 'Click the squares in order' :
-               gameState === 'correct' ? 'Correct! Moving to next level...' :
+              {gameState === 'showing' ? 'Study the full pattern...' : 
+               gameState === 'input' ? 'Find each tile in any order' :
+               gameState === 'correct' ? 'Pattern found! Moving up...' :
                gameState === 'wrong' ? 'Wrong! Try again...' : ''}
             </CardDescription>
           </div>
           <div className="text-right">
             <div className="text-sm text-gray-600 dark:text-gray-400">Lives</div>
-            <div className="text-2xl">{'❤️'.repeat(lives)}</div>
+            <div className="flex justify-end gap-1" aria-label={`${lives} lives remaining`}>{Array.from({ length: 3 }, (_, index) => <Heart key={index} className={`h-5 w-5 ${index < lives ? 'fill-rose-500 text-rose-500' : 'text-slate-300 dark:text-slate-600'}`} />)}</div>
           </div>
         </div>
       </CardHeader>
@@ -237,23 +212,23 @@ const VisualMemoryTest = () => {
         
         <div className="text-center space-y-2">
           <div className="text-sm text-gray-600 dark:text-gray-400">
-            Sequence length: {sequence.length}
+          Pattern tiles: {pattern.length}
           </div>
           {userInput.length > 0 && (
             <div className="text-sm text-gray-500 dark:text-gray-500">
-              Progress: {userInput.length}/{sequence.length}
+              Progress: {userInput.length}/{pattern.length}
             </div>
           )}
           
           {gameState === 'correct' && (
             <div className="p-3 bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-200 rounded-lg font-medium">
-              ✅ Excellent! Moving to level {level + 1}
+              <span className="inline-flex items-center gap-2"><CheckCircle2 className="h-4 w-4" /> Excellent! Moving to level {level + 1}</span>
             </div>
           )}
           
           {gameState === 'wrong' && (
             <div className="p-3 bg-red-100 dark:bg-red-900/30 text-red-800 dark:text-red-200 rounded-lg font-medium">
-              ❌ Try again! {lives} lives remaining
+              <span className="inline-flex items-center gap-2"><XCircle className="h-4 w-4" /> Try again! {lives} lives remaining</span>
             </div>
           )}
         </div>

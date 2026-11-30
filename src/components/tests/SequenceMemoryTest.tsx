@@ -4,6 +4,8 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { saveScore, saveTestAttempt } from '@/lib/scoreStorage';
 import { Brain } from 'lucide-react';
+import TestIntro from './TestIntro';
+import { useGameAudio } from '@/hooks/useGameAudio';
 
 type GameState = 'instructions' | 'showing' | 'input' | 'correct' | 'wrong' | 'results';
 
@@ -16,6 +18,7 @@ const SequenceMemoryTest = () => {
   const [gridSize] = useState<number>(9);
   const [animatingCells, setAnimatingCells] = useState<Set<number>>(new Set());
   const [isProcessingInput, setIsProcessingInput] = useState<boolean>(false);
+  const playSound = useGameAudio();
 
   const generateSequence = (level: number) => {
     const sequenceLength = level + 2;
@@ -30,6 +33,7 @@ const SequenceMemoryTest = () => {
   };
 
   const startLevel = () => {
+    playSound('tap');
     generateSequence(level);
     setGameState('showing');
     setShowingIndex(0);
@@ -58,6 +62,7 @@ const SequenceMemoryTest = () => {
       
       // Add the cell to animating set
       setAnimatingCells(prev => new Set(prev).add(currentCell));
+      playSound('reveal', currentCell);
       
       // Remove after animation
       const timer1 = setTimeout(() => {
@@ -84,10 +89,11 @@ const SequenceMemoryTest = () => {
       }, 500);
       return () => clearTimeout(timer);
     }
-  }, [gameState, showingIndex, sequence]);
+  }, [gameState, showingIndex, sequence, playSound]);
 
   const handleCellClick = (cellIndex: number) => {
     if (gameState !== 'input' || isProcessingInput) return;
+    playSound('tap');
 
     // Prevent double clicks
     setIsProcessingInput(true);
@@ -106,11 +112,13 @@ const SequenceMemoryTest = () => {
     setUserInput(newUserInput);
 
     if (sequence[newUserInput.length - 1] !== cellIndex) {
+      playSound('error');
       setGameState('wrong');
       setTimeout(() => {
         gameOver();
       }, 1500);
     } else if (newUserInput.length === sequence.length) {
+      playSound('success');
       setGameState('correct');
       setTimeout(() => {
         nextLevel();
@@ -169,38 +177,13 @@ const SequenceMemoryTest = () => {
 
   if (gameState === 'instructions') {
     return (
-      <Card className="w-full max-w-2xl mx-auto bg-gradient-to-br from-white to-purple-50 dark:from-gray-900 dark:to-purple-900/20 border-0 shadow-xl">
-        <CardHeader className="text-center">
-          <CardTitle className="flex items-center justify-center gap-2 text-xl sm:text-2xl">
-            <Brain className="h-5 w-5 sm:h-6 sm:w-6 text-purple-600" />
-            Sequence Memory Test
-          </CardTitle>
-          <CardDescription className="text-sm sm:text-base">
-            Remember the sequence of numbers
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4 sm:space-y-6 p-4 sm:p-6">
-          <div className="space-y-4">
-            <h3 className="text-lg font-semibold">Instructions:</h3>
-            <ul className="space-y-2 text-sm text-gray-600 dark:text-gray-300">
-              <li>• Watch which squares light up in sequence</li>
-              <li>• Click the squares in the same order</li>
-              <li>• The sequence gets longer each level</li>
-              <li>• One mistake ends the game</li>
-              <li>• See how long a sequence you can remember</li>
-            </ul>
-          </div>
-          <Button onClick={startLevel} className="w-full bg-gradient-to-r from-purple-500 to-purple-600 hover:from-purple-600 hover:to-purple-700" size="lg">
-            Start Test
-          </Button>
-        </CardContent>
-      </Card>
+      <TestIntro title="Sequence memory" description="Watch the tiles light up, then replay them in order." icon={<Brain className="h-6 w-6" />} onStart={startLevel} instructions={['Follow the highlighted tiles.', 'Tap them back in the same order.', 'Each level adds another step.', 'One mistake ends the run.']} />
     );
   }
 
   if (gameState === 'results') {
     return (
-      <Card className="w-full max-w-2xl mx-auto bg-gradient-to-br from-white to-purple-50 dark:from-gray-900 dark:to-purple-900/20 border-0 shadow-xl">
+      <Card className="result-card w-full max-w-2xl mx-auto bg-gradient-to-br from-white to-purple-50 dark:from-gray-900 dark:to-purple-900/20 border-0 shadow-xl">
         <CardHeader className="text-center">
           <CardTitle className="text-xl sm:text-2xl">Test Complete!</CardTitle>
           <CardDescription className="text-sm sm:text-base">

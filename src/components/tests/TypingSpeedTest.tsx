@@ -3,6 +3,8 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { saveScore, saveTestAttempt } from '@/lib/scoreStorage';
 import { Keyboard } from 'lucide-react';
+import TestIntro from './TestIntro';
+import { useGameAudio } from '@/hooks/useGameAudio';
 
 
 type GameState = 'instructions' | 'ready' | 'typing' | 'results';
@@ -86,6 +88,7 @@ const TypingSpeedTest = () => {
   const [usedTexts, setUsedTexts] = useState<string[]>([]);
   const [typingData, setTypingData] = useState<TypingDataPoint[]>([]);
   const [currentSecond, setCurrentSecond] = useState<number>(0);
+  const playSound = useGameAudio();
   const intervalRef = useRef<NodeJS.Timeout | null>(null);
 
   const getRandomTestSet = (selectedMode: Mode) => {
@@ -115,6 +118,7 @@ const TypingSpeedTest = () => {
   };
 
   const startTest = () => {
+    playSound('tap');
     const randomText = getRandomTestSet(mode);
     setTestText(randomText);
     setUserInput('');
@@ -164,6 +168,7 @@ const TypingSpeedTest = () => {
         const hasError = newCharIndex < testText.length && value[newCharIndex] !== testText[newCharIndex];
         
         if (hasError) {
+          playSound('error');
           setTotalErrors(prev => prev + 1);
           
           // Mark error in the most recent typing data point
@@ -190,6 +195,7 @@ const TypingSpeedTest = () => {
   };
 
   const finishTest = (finalInput: string) => {
+    playSound('success');
     const endTime = Date.now();
     setEndTime(endTime);
     
@@ -271,64 +277,13 @@ const TypingSpeedTest = () => {
   };
 
   if (gameState === 'instructions') {
-    return (
-      <Card className="max-w-3xl mx-auto bg-gradient-to-br from-white to-gray-50 dark:from-gray-900 dark:to-gray-800 border-0 shadow-xl typing-card">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-2xl">
-            <Keyboard className="h-6 w-6 text-amber-600" />
-            Typing Speed Test
-          </CardTitle>
-          <CardDescription className="text-lg">
-            Test your typing speed and accuracy
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-6">
-          <div className="space-y-4">
-            <h3 className="text-lg font-semibold">Select Mode:</h3>
-            <div className="flex gap-4">
-              <Button
-                variant={mode === 'basic' ? 'default' : 'outline'}
-                onClick={() => setMode('basic')}
-                className="flex-1"
-              >
-                Basic Mode
-              </Button>
-              <Button
-                variant={mode === 'normal' ? 'default' : 'outline'}
-                onClick={() => setMode('normal')}
-                className="flex-1"
-              >
-                Normal Mode
-              </Button>
-            </div>
-            <div className="text-sm text-gray-600 dark:text-gray-300">
-              {mode === 'basic' ? 'Simple sentences with lowercase letters only' : 'Advanced text with capital letters, punctuation, and numbers'}
-            </div>
-          </div>
-          
-          <div className="space-y-4">
-            <h3 className="text-lg font-semibold">Instructions:</h3>
-            <ul className="space-y-2 text-sm text-gray-600 dark:text-gray-300">
-              <li>• A random text passage will be displayed</li>
-              <li>• Type the text as accurately and quickly as possible</li>
-              <li>• Green highlights indicate correct characters</li>
-              <li>• Red highlights indicate mistakes</li>
-              <li>• Your WPM will be calculated in real-time</li>
-              <li>• You can complete the test even with errors</li>
-            </ul>
-          </div>
-          <Button onClick={startTest} className="w-full bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700" size="lg">
-            Start Test
-          </Button>
-        </CardContent>
-      </Card>
-    );
+    return <TestIntro title="Typing speed" description="Type a passage at your natural pace and keep your accuracy up." icon={<Keyboard className="h-6 w-6" />} onStart={startTest} instructions={["Type the passage shown on screen.","Correct and missed characters are highlighted.","The test ends when the passage is complete."]} accessory={<div className="mt-5"><div className="mb-2 text-sm font-medium text-slate-700 dark:text-slate-300">Passage style</div><div className="flex gap-2"><Button type="button" variant={mode === 'basic' ? 'default' : 'outline'} onClick={() => setMode('basic')} className="flex-1 rounded-xl">Basic</Button><Button type="button" variant={mode === 'normal' ? 'default' : 'outline'} onClick={() => setMode('normal')} className="flex-1 rounded-xl">Standard</Button></div></div>} />;
   }
 
   if (gameState === 'results') {
     return (
       <div className="max-w-5xl mx-auto space-y-6">
-        <Card className="bg-gradient-to-br from-white to-gray-50 dark:from-gray-900 dark:to-gray-800 border-0 shadow-xl typing-card">
+        <Card className="result-card bg-gradient-to-br from-white to-gray-50 dark:from-gray-900 dark:to-gray-800 border-0 shadow-xl typing-card">
           <CardHeader>
             <CardTitle className="text-2xl">Test Complete!</CardTitle>
             <CardDescription className="text-lg">
@@ -388,7 +343,7 @@ const TypingSpeedTest = () => {
       </CardHeader>
       <CardContent className="space-y-6">
         <div className="p-8 bg-gray-50 dark:bg-gray-800 rounded-xl border-2 border-gray-200 dark:border-gray-700">
-          <div className="text-2xl leading-relaxed font-mono whitespace-pre-wrap">
+          <div className="break-words text-base leading-7 font-mono whitespace-pre-wrap sm:text-xl sm:leading-8 lg:text-2xl">
             {renderText()}
           </div>
         </div>
@@ -396,8 +351,8 @@ const TypingSpeedTest = () => {
         <textarea
           value={userInput}
           onChange={handleInputChange}
-          className="w-full p-4 text-xl font-mono border-2 border-gray-300 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-800 resize-none focus:border-amber-500 focus:outline-none"
-          rows={4}
+          className="w-full rounded-xl border-2 border-slate-200 bg-white p-3 font-mono text-base focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 sm:p-4 sm:text-lg"
+          rows={3}
           placeholder={gameState === 'ready' ? "Start typing here..." : "Continue typing..."}
           disabled={gameState !== 'ready' && gameState !== 'typing'}
           autoFocus
